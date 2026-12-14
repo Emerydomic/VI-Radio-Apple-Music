@@ -2,13 +2,32 @@ name: Rust tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: Windows x64 build and tests
     runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: asi
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1-x86_64-pc-windows-msvc
-      - run: cargo test --locked --release
-        working-directory: asi
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup show
+          rustc --version
+          cargo --version
+      - name: Run Rust tests
+        run: cargo test --locked --release
+      - name: Compile release build
+        run: cargo build --locked --release
