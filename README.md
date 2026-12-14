@@ -2,7 +2,8 @@
 
 **Author / project owner:** [@Emerydomic](https://github.com/Emerydomic)  
 **Language / Idioma:** English and Español  
-**Status:** Experimental community mod. Real in-game image rendering still needs confirmation on the target installation.
+**Status / Estado:** Functional — tested in-game by the project owner / Funcional — probado dentro del juego por el propietario del proyecto.  
+**Current release / Versión actual:** [v0.3.2](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) (pre-release). Compatibility with other configurations may vary.
 
 > **AI disclosure:** AI tools assisted with code adaptation, debugging, testing, and documentation. Emerydomic directed the project and tested the mod. See [AI and credits](CREDITS.md).
 
