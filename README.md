@@ -1,5 +1,13 @@
 # VI Radio — Apple Music Edition
 
+[![Functional / Funcional](https://img.shields.io/badge/status-functional-brightgreen)](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) [![Version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![VODKA](https://img.shields.io/badge/tested%20with-VODKA%200.7.0-lightgrey)](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2)
+
+**[Download v0.3.2 / Descargar v0.3.2](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/download/apple-v0.3.2/VI-Radio-Apple-Music-v0.3.2.zip)** · [Release notes / Notas de versión](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) · [Changelog](CHANGELOG.md) · [Roadmap / Hoja de ruta](ROADMAP.md)
+
+> Download the release ZIP, not GitHub's automatically generated source archive. / Descarga el ZIP de la release, no el archivo de código fuente generado automáticamente por GitHub.
+
+SHA-256: `68f787ed6efd8170188b737be5ee9c4d64b770781568b992b3428d020e3b5c13`. See [checksums / sumas de verificación](SHA256SUMS.txt).
+
 **Author / project owner:** [@Emerydomic](https://github.com/Emerydomic)  
 **Language / Idioma:** English and Español  
 **Status / Estado:** Functional — tested in-game by the project owner / Funcional — probado dentro del juego por el propietario del proyecto.  
@@ -15,7 +23,7 @@ This project adapts the open-source GTA VI radio mod by c4k3ss to use Apple Musi
 
 1. Close GTA VI and VODKA.
 2. Back up your existing `VODKA/mods` folder.
-3. Copy all four files from [`dist/`](dist/) into `VODKA/mods`:
+3. Extract the [release ZIP](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/download/apple-v0.3.2/VI-Radio-Apple-Music-v0.3.2.zip) and copy the four files from the folder inside it into `VODKA/mods`:
    - `apple_radio.asi`
    - `apple_radio.toml`
    - `apple_icon_rgba.bin`
@@ -45,7 +53,7 @@ Este proyecto adapta el mod de radio de GTA VI de c4k3ss para usar Apple Music e
 
 1. Cierra GTA VI y VODKA.
 2. Haz una copia de seguridad de `VODKA/mods`.
-3. Copia los cuatro archivos de [`dist/`](dist/) en `VODKA/mods`:
+3. Extrae el [ZIP de la release](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/download/apple-v0.3.2/VI-Radio-Apple-Music-v0.3.2.zip) y copia los cuatro archivos de la carpeta interior en `VODKA/mods`:
    - `apple_radio.asi`
    - `apple_radio.toml`
    - `apple_icon_rgba.bin`
@@ -66,6 +74,23 @@ Edita `apple_radio.toml` con el juego cerrado. El modo predeterminado es `contin
 ### Limitaciones conocidas
 
 En las pruebas de Windows 10, Apple Music expuso metadatos y controles de sesión. La señal capturada se observó en `AMPLibraryAgent.exe` con una canción probada. La imagen en la rueda y el indicador pueden variar según VODKA, el modo de ventana, la escala de pantalla y los ajustes gráficos. No se certificó en otras versiones del juego o de VODKA. Haz una copia de seguridad antes de instalar.
+
+## Compatibility / Compatibilidad
+
+| Component / Componente | Evidence / Evidencia |
+| --- | --- |
+| Windows 10, VODKA 0.7.0, GTA VI Xbox build 1.0.2.1 | Playback and controls tested by maintainer / Reproducción y controles probados por el responsable |
+| Other versions / Otras versiones | Not yet verified / Sin verificar |
+| v0.3.2 | Functional pre-release / Versión preliminar funcional |
+
+The radio icon and overlay may vary by configuration. No broad compatibility or performance guarantee is implied. / El icono y el indicador pueden variar según la configuración. No se garantiza compatibilidad universal ni rendimiento.
+
+## Community / Comunidad
+
+- [Report a bug / Reportar un error](https://github.com/Emerydomic/VI-Radio-Apple-Music/issues/new?template=bug_report.yml)
+- [Request a feature / Sugerir una mejora](https://github.com/Emerydomic/VI-Radio-Apple-Music/issues/new?template=feature_request.yml)
+- [Contributing / Contribuir](CONTRIBUTING.md)
+- [Security / Seguridad](SECURITY.md)
 
 ## Build / Compilación
 
