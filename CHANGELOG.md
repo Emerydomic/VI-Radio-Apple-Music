@@ -2,7 +2,7 @@
 
 ## 0.3.2 — 2026-12-13 (Paraguay) / 2026-12-14 (UTC)
 
-Functional pre-release / Versión preliminar funcional.
+Stable release / Versión estable.
 
 ### English
 
@@ -11,6 +11,7 @@ Functional pre-release / Versión preliminar funcional.
 - Configurable keyboard and controller actions through the F5 controls panel.
 - Custom station image and editable volume/settings.
 - Playback and controls tested by the project owner with Windows 10, VODKA 0.7.0 and game build 1.0.2.1.
+- Audio and the station icon worked throughout a two-hour gameplay session with no reported issues.
 - Station image/overlay behavior may vary; other configurations are not yet verified.
 
 ### Español
@@ -20,6 +21,7 @@ Functional pre-release / Versión preliminar funcional.
 - Acciones de teclado y mando configurables mediante el panel F5.
 - Imagen de emisora y ajustes de volumen editables.
 - Reproducción y controles probados por el propietario con Windows 10, VODKA 0.7.0 y juego 1.0.2.1.
+- El audio y el icono de la emisora funcionaron durante dos horas de juego sin incidencias.
 - El icono y el indicador pueden variar; otras configuraciones aún no se han verificado.
 
 [Release / Descarga](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2)

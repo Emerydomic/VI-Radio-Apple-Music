@@ -11,7 +11,7 @@ SHA-256: `68f787ed6efd8170188b737be5ee9c4d64b770781568b992b3428d020e3b5c13`. See
 **Author / project owner:** [@Emerydomic](https://github.com/Emerydomic)  
 **Language / Idioma:** English and Español  
 **Status / Estado:** Functional — tested in-game by the project owner / Funcional — probado dentro del juego por el propietario del proyecto.  
-**Current release / Versión actual:** [v0.3.2](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) (pre-release). Compatibility with other configurations may vary.
+**Current release / Versión actual:** [v0.3.2](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2). Emerydomic confirmed audio and the station icon during two hours of gameplay with no reported issues. / Emerydomic confirmó el audio y el icono de la emisora durante dos horas de juego sin incidencias.
 
 > **AI disclosure:** AI tools assisted with code adaptation, debugging, testing, and documentation. Emerydomic directed the project and tested the mod. See [AI and credits](CREDITS.md).
 
@@ -81,7 +81,7 @@ En las pruebas de Windows 10, Apple Music expuso metadatos y controles de sesió
 | --- | --- |
 | Windows 10, VODKA 0.7.0, GTA VI Xbox build 1.0.2.1 | Playback and controls tested by maintainer / Reproducción y controles probados por el responsable |
 | Other versions / Otras versiones | Not yet verified / Sin verificar |
-| v0.3.2 | Functional pre-release / Versión preliminar funcional |
+| v0.3.2 | Stable release / Versión estable |
 
 The radio icon and overlay may vary by configuration. No broad compatibility or performance guarantee is implied. / El icono y el indicador pueden variar según la configuración. No se garantiza compatibilidad universal ni rendimiento.
 
