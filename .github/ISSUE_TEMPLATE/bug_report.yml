@@ -1,0 +1,10 @@
+name: Bug report / Reporte de error
+about: Report a reproducible issue / Describe un problema reproducible
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened? / ¿Qué ocurrió?
+      description: Include VODKA and game versions, steps, and redacted logs. / Incluye versiones, pasos y registros sin datos privados.
+    validations:
+      required: true

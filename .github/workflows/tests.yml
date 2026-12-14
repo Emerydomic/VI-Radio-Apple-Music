@@ -1,0 +1,14 @@
+name: Rust tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1-x86_64-pc-windows-msvc
+      - run: cargo test --locked --release
+        working-directory: asi

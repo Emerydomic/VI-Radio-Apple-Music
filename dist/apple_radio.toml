@@ -1,0 +1,15 @@
+# VI Radio • Apple Music Edition
+player = "apple_music"
+# false pausa al salir y solo reanuda una pausa propia confirmada
+continuous_radio = true
+world_radios = false
+album_art = false
+normalize_local_files = false
+pause_on_start = false
+pause_on_game_pause = false
+controller_skip = true
+keyboard_controls = false
+
+[audio]
+station_volume = 1.0
+limiter = true
