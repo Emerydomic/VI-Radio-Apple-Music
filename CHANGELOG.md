@@ -1,5 +1,10 @@
 # Changelog / Historial de cambios
 
+## apple-v0.3.3-rc.3 — 2026-12-15
+
+- **EN** — F5 uses a shared volume value for live preview, save and cancel. Closing without saving discards the preview. The station gain and limiter are unchanged. Install both compiled files together.
+- **ES** — F5 comparte el valor de volumen con el mod para escuchar los cambios al mover la barra, guardarlos o cancelarlos. Cerrar sin guardar descarta la prueba. Se conservan la ganancia y el limitador. Instala los dos binarios juntos.
+
 ## apple-v0.3.3-rc.2 — 2026-12-15
 
 - **EN** — The in-game F5 panel can save station volume from 0 to 200% without changing key bindings. The icon now waits for a 300 ms hold and resets when the game reports a pause, the input is released or the game loses focus.

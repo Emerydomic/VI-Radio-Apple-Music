@@ -34,7 +34,8 @@ class PanelRadio:Form {
  Label info,percent;
  TrackBar volume;
  int initialVolume;
- Stream reply;
+ System.IO.MemoryMappedFiles.MemoryMappedViewAccessor channel;
+ bool loadingVolume;
  int[] original;
  int capture=-1,pid;
  bool wheel;
@@ -81,7 +82,7 @@ class PanelRadio:Form {
   capture=-1;
   if(pid==0){Close();return;}
   Hide();
-  try{reply.WriteByte(result);reply.Flush();}catch(IOException){}
+  if(channel!=null)channel.Write(0,result<=200?256+(int)result:512);
  }
  void SaveData(){
   try{
@@ -119,14 +120,22 @@ class PanelRadio:Form {
   }
   int offset=pid==0?0:56;
   if(pid!=0){
-   reply=Console.OpenStandardOutput();
+   try{
+    using(var map=System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting("Local\\VIAppleVolume-"+pid))
+     channel=map.CreateViewAccessor(0,4);
+    Application.ThreadExit+=(s,e)=>channel.Dispose();
+   }catch(IOException){}catch(UnauthorizedAccessException){}
    TextAt("Volumen",20,364,87);
    percent=TextAt("",374,364,70);
    percent.TextAlign=ContentAlignment.MiddleRight;
    percent.ForeColor=Color.LightPink;
    volume=new TrackBar{Minimum=0,Maximum=200,TickFrequency=20,LargeChange=10,
     Location=new Point(107,362),Width=270,AccessibleName="Volumen de la emisora"};
-   volume.ValueChanged+=(s,e)=>percent.Text=volume.Value+" %";
+   volume.Enabled=channel!=null;
+   volume.ValueChanged+=(s,e)=>{
+    percent.Text=volume.Value+" %";
+    if(!loadingVolume && channel!=null)channel.Write(0,1+volume.Value);
+   };
    Controls.Add(volume);
   }
   info=TextAt("F5 también activa el modo a pie de VODKA.",20,363+offset,425);info.ForeColor=Color.LightPink;
@@ -143,9 +152,11 @@ class PanelRadio:Form {
     if(a.StartsWith("menu ")){
      int level;
      if(!int.TryParse(a.Substring(5),out level)||level<0||level>200)level=100;
+     loadingVolume=true;
      initialVolume=volume.Value=level;
+     loadingVolume=false;
      percent.Text=level+" %";
-     LoadData();info.Text="Pulsa Guardar para aplicar los cambios.";badge.Hide();Show();Activate();
+     LoadData();info.Text=channel==null?"Volumen no disponible. Revisa la instalación.":"Volumen en vivo. Guardar confirma y Cancelar revierte.";badge.Hide();Show();Activate();
     }
     else {wheel=a=="show";timer.Enabled=wheel;UpdateBadge();}
    }));}BeginInvoke((Action)(()=>Application.ExitThread()));}){IsBackground=true}.Start();

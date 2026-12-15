@@ -100,6 +100,17 @@ pub fn set_station_volume(vol: f32) {
     STATION_VOL.store(clamped.to_bits(), Ordering::Relaxed);
 }
 
+static PREVIEW: AtomicU32 = AtomicU32::new(u32::MAX);
+pub fn preview_volume(pct: Option<u8>) {
+    PREVIEW.store(pct.map_or(u32::MAX, |v| (v as f32 / 100.0).to_bits()), Ordering::Relaxed);
+}
+pub fn effective_volume() -> f32 {
+    match PREVIEW.load(Ordering::Relaxed) {
+        u32::MAX => station_volume(),
+        bits => f32::from_bits(bits),
+    }
+}
+
 pub fn station_volume() -> f32 {
     f32::from_bits(STATION_VOL.load(Ordering::Relaxed))
 }
@@ -491,7 +502,7 @@ unsafe fn build(blk: &mut [f32; FRAMES * 3]) {
         let g0 = g * 10f32.powf(cur / 20.0);
         let dg = (g * 10f32.powf(next / 20.0) - g0) / FRAMES as f32;
         let v0 = f(&STATION_VOL_CUR);
-        let v1 = f(&STATION_VOL);
+        let v1 = effective_volume();
         let dv = (v1 - v0) / FRAMES as f32;
 
         let base_r = r;

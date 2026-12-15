@@ -398,7 +398,7 @@ fn badge_ready(start: &mut Option<Instant>, held: bool, paused: bool, now: Insta
     now.duration_since(*start.get_or_insert(now)) >= BADGE_DELAY
 }
 
-// F5 returns one byte on dismissal. Only the link thread writes the audio settings.
+// Only the link thread writes the audio settings.
 const UNCHANGED: u8 = 255;
 static PANEL_VOLUME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(UNCHANGED);
 pub fn take_panel_volume() -> Option<f32> {
@@ -406,24 +406,55 @@ pub fn take_panel_volume() -> Option<f32> {
     (pct <= 200).then_some(pct as f32 / 100.0)
 }
 
-fn panel_reply(pipe: &mut std::process::ChildStdout) -> std::io::Result<Option<u8>> {
-    use std::io::Read;
-    use std::os::windows::io::AsRawHandle;
-    use std::ptr::null_mut;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn PeekNamedPipe(pipe: *mut std::ffi::c_void, buf: *mut u8, size: u32,
-                         read: *mut u32, available: *mut u32, left: *mut u32) -> i32;
+// One aligned 32-bit value shared only with the controls process. The UI writes
+// 1..201 for previews, 256..456 for saves, and 512 for cancellation.
+struct PanelChannel(windows_sys::Win32::System::Memory::MEMORY_MAPPED_VIEW_ADDRESS, windows_sys::Win32::Foundation::HANDLE);
+impl PanelChannel {
+    fn new() -> Option<Self> {
+        use windows_sys::Win32::{Foundation::{CloseHandle, INVALID_HANDLE_VALUE}, System::Memory::*};
+        let name: Vec<u16> = format!("Local\\VIAppleVolume-{}\0", std::process::id()).encode_utf16().collect();
+        unsafe {
+            let h = CreateFileMappingW(INVALID_HANDLE_VALUE, std::ptr::null(), PAGE_READWRITE, 0, 4, name.as_ptr());
+            if h.is_null() { return None; }
+            let view = MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, 4);
+            if view.Value.is_null() { CloseHandle(h); return None; }
+            // Keep the named mapping accessible while the helper starts.
+            let channel = Self(view, h);
+            channel.take();
+            Some(channel)
+        }
     }
-    // This thread is the only reader. Never block controller polling on the UI.
-    let mut available = 0;
-    if unsafe { PeekNamedPipe(pipe.as_raw_handle(), null_mut(), 0, null_mut(), &mut available, null_mut()) } == 0 {
-        return Err(std::io::Error::last_os_error());
+    fn take(&self) -> u32 {
+        // MapViewOfFile is page-aligned and stays mapped for the lifetime of self.
+        unsafe { std::sync::atomic::AtomicU32::from_ptr(self.0.Value.cast()).swap(0, Ordering::AcqRel) }
     }
-    if available == 0 { return Ok(None); }
-    let mut reply = [0];
-    pipe.read_exact(&mut reply)?;
-    Ok(Some(reply[0]))
+}
+impl Drop for PanelChannel {
+    fn drop(&mut self) {
+        unsafe {
+            windows_sys::Win32::System::Memory::UnmapViewOfFile(self.0);
+            windows_sys::Win32::Foundation::CloseHandle(self.1);
+        }
+    }
+}
+
+fn panel_event(code: u32) -> bool {
+    match code {
+        1..=201 => crate::inject::preview_volume(Some((code - 1) as u8)),
+        256..=456 => {
+            let pct = (code - 256) as u8;
+            crate::inject::set_station_volume(pct as f32 / 100.0);
+            crate::inject::preview_volume(None);
+            PANEL_VOLUME.store(pct, Ordering::Relaxed);
+            return true;
+        }
+        512 => {
+            crate::inject::preview_volume(None);
+            return true;
+        }
+        _ => {}
+    }
+    false
 }
 
 fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
@@ -433,8 +464,10 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
     let path=dir.join("apple_controls.json");
     let mut mapping=[0,1,2,3,4,5];
     let mut menu=116;
+    let channel = PanelChannel::new();
+    if channel.is_none() { log("controls: volume channel unavailable"); }
     let mut helper=Command::new(dir.join("AppleControls.exe")).arg(std::process::id().to_string())
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|e|log(&format!("controls: {e}"))).ok();
+        .stdin(Stdio::piped()).spawn().map_err(|e|log(&format!("controls: {e}"))).ok();
     let mut last_icon=false;
     let mut held_since = None;
     let mut panel_open = false;
@@ -477,14 +510,12 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
         }
         let down=key_down(menu);
         if panel_open {
-            if let Some(out) = helper.as_mut().and_then(|c| c.stdout.as_mut()) {
-                match panel_reply(out) {
-                    Ok(None) => {}
-                    Ok(Some(pct)) => {
-                        if pct <= 200 { PANEL_VOLUME.store(pct, Ordering::Relaxed); }
-                        panel_open = false;
-                    }
-                    Err(_) => panel_open = false,
+            if let Some(ch) = &channel {
+                if panel_event(ch.take()) {
+                    panel_open = false;
+                } else if helper.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(Some(_)))) {
+                    panel_event(512);
+                    panel_open = false;
                 }
             }
         }
@@ -495,7 +526,7 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
         if let Some(pipe)=helper.as_mut().and_then(|c|c.stdin.as_mut()) {
             if down && front && !menu_down && !panel_open {
                 let pct = (crate::inject::station_volume() * 100.0).round() as u8;
-                panel_open = writeln!(pipe,"menu {pct}").is_ok();
+                panel_open = writeln!(pipe,"menu {pct}").is_ok() && channel.is_some();
             }
             if icon!=last_icon {let _=writeln!(pipe,"{}",if icon {"show"} else {"hide"});}
         }
@@ -557,6 +588,7 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
         }
         std::thread::sleep(POLL);
     }
+    crate::inject::preview_volume(None);
     drop(hid); // cancels its pending read and closes the device before the DLL can be unloaded
     if let Some((module, _)) = xi { unsafe { FreeLibrary(module); } }
 }
@@ -581,11 +613,20 @@ mod tests {
 
     #[test]
     fn panel_volume_is_bounded_and_consumed_once() {
+        let original = crate::inject::station_volume();
         for pct in [0, 35, 100, 200, 201, 255] {
-            PANEL_VOLUME.store(pct, Ordering::Relaxed);
+            let saved = crate::inject::station_volume();
+            assert!(!panel_event(1));
+            assert_eq!(crate::inject::effective_volume(), 0.0);
+            assert!(!panel_event(201));
+            assert_eq!(crate::inject::effective_volume(), 2.0);
+            assert!(panel_event(512));
+            assert_eq!(crate::inject::effective_volume(), saved);
+            assert_eq!(panel_event(256 + pct as u32), pct <= 200);
             assert_eq!(take_panel_volume(), (pct <= 200).then_some(pct as f32 / 100.0));
             assert_eq!(take_panel_volume(), None);
         }
+        crate::inject::set_station_volume(original);
     }
 
     #[test]

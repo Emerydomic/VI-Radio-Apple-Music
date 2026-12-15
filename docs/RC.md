@@ -1,3 +1,9 @@
+# apple-v0.3.3-rc.3 · 2026-12-15
+
+**EN** — In the RC2 recording, saving 0% around 00:19 and reopening F5 showed 200%. The log only recorded controller changes. The old pipe worked in isolation, so the original cause remains uncertain. RC3 changes the volume channel. A Windows harness using the compiled panel and Rust channel checked previews and saves at 0%, 53% and 200%, then cancellation at 100%. Separate Rust tests cover restoring the previous level. Verify playback, saving across game restarts and comparison with other stations in game. The recording did not establish a relative loudness deficit.
+
+**ES** — En la grabación de RC2 se guardó 0 % hacia 00:19 y al reabrir F5 aparecía 200 %. El registro solo recogió cambios del mando. La comunicación anterior funcionó en una prueba aislada, así que la causa original sigue sin confirmarse. RC3 cambia el canal de volumen. Una prueba en Windows con el panel compilado y el canal Rust comprobó la escucha previa y el envío al guardar 0 %, 53 % y 200 %, además de cancelar al 100 %. Las pruebas de Rust cubren la recuperación del nivel anterior por separado. Falta probar el sonido en partida, la persistencia tras reiniciar y la comparación entre emisoras. La grabación no permitió demostrar una diferencia de sonoridad.
+
 # apple-v0.3.3-rc.2 · 2026-12-15
 
 **EN** — Emerydomic reported successful RC1 gameplay with VODKA and LARP City, except for an early badge that also appeared in the pause menu. RC2 checks the existing pause flags and uses a 300 ms hold as an approximation of wheel opening. Verify timing in game with Q and the D-pad. The Windows suite passed 96 tests with 11 ignored. An isolated panel check covered 0%, 53%, unchanged, 200% and cancel without creating a keyboard configuration. Confirm F5 save, cancel and persistence in game. RC2 gameplay, VISE, 7.1 and unlocked station combinations remain unverified.
