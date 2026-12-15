@@ -1,2 +1,6 @@
 * text=auto
 *.png binary
+*.asi binary
+*.exe binary
+*.bin binary
+dist/apple_radio.toml -text

@@ -1,5 +1,21 @@
 # Changelog / Historial de cambios
 
+## apple-v0.3.3-rc.1 — 2026-12-15
+
+### English
+
+- Volume recovery now checks that the mixer is still at the mod’s attenuation level. A user setting of zero stays at zero. Invalid saved levels no longer default to full volume. Unknown explicit player IDs are ignored.
+- The icon timer runs only while the radio wheel is requested. The panel still responds to menu commands while idle.
+- The Windows workflow now builds the panel and checks each ZIP entry against the four distribution files using SHA-256. Rust build paths under the user profile are remapped.
+- Local Windows tests passed. In-game validation and hosted CI are pending. The original station slots and English name lookup remain in use.
+
+### Español
+
+- La recuperación comprueba que el mezclador siga en el nivel de atenuación del mod. Si el usuario pone el volumen en cero, se mantiene en cero. Los niveles guardados inválidos ya no se interpretan como volumen máximo. Se ignoran los identificadores explícitos de reproductor desconocidos.
+- El temporizador del icono solo funciona mientras se solicita la rueda de radio. El panel sigue respondiendo al comando del menú en reposo.
+- El flujo de Windows ahora compila el panel y compara cada entrada del ZIP con los cuatro archivos de distribución mediante SHA-256. Se sustituyen las rutas del perfil de usuario al compilar Rust.
+- Pasaron las pruebas locales de Windows. Faltan la validación en partida y la ejecución remota. Se mantienen los espacios de emisoras originales y la búsqueda del nombre en inglés.
+
 ## 0.3.2 — 2026-12-13 (Paraguay) / 2026-12-14 (UTC)
 
 Stable release / Versión estable.

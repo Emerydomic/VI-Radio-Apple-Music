@@ -32,7 +32,12 @@ jobs:
           rustup show
           rustc --version
           cargo --version
+      - name: Keep local paths out of Rust binaries
+        run: '"RUSTFLAGS=--remap-path-prefix=$env:USERPROFILE=/build" >> $env:GITHUB_ENV'
       - name: Run Rust tests
         run: cargo test --locked --release
       - name: Compile release build
         run: cargo build --locked --release
+      - name: Build controls and verify all four ZIP entries
+        working-directory: .
+        run: ./tools/package.ps1

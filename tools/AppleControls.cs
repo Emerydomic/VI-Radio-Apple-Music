@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Drawing;
 using System.Windows.Forms;
@@ -111,11 +111,12 @@ class PanelRadio:Form {
   LoadData();
   FormClosing+=(s,e)=>{if(pid!=0&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();capture=-1;}};
   if(pid==0)return;
-  var timer=new System.Windows.Forms.Timer{Interval=50};timer.Tick+=(s,e)=>UpdateBadge();timer.Start();
+  var timer=new System.Windows.Forms.Timer{Interval=50};timer.Tick+=(s,e)=>UpdateBadge();
+  Application.ThreadExit+=(s,e)=>timer.Dispose();
   var handle=Handle;
   new Thread(()=>{string line;while((line=Console.ReadLine())!=null){string a=line;BeginInvoke((Action)(()=>{
     if(a=="menu"){LoadData();Show();Activate();}
-    else {wheel=a=="show";UpdateBadge();}
+    else {wheel=a=="show";timer.Enabled=wheel;UpdateBadge();}
    }));}BeginInvoke((Action)(()=>Application.ExitThread()));}){IsBackground=true}.Start();
  }
  [STAThread]static void Main(string[] args){

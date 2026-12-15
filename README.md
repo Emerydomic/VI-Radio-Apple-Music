@@ -6,7 +6,15 @@
 
 > Download the release ZIP, not GitHub's automatically generated source archive. / Descarga el ZIP de la release, no el archivo de código fuente generado automáticamente por GitHub.
 
-SHA-256: `68f787ed6efd8170188b737be5ee9c4d64b770781568b992b3428d020e3b5c13`. See [checksums / sumas de verificación](SHA256SUMS.txt).
+v0.3.2 ZIP SHA-256 · `68f787ed6efd8170188b737be5ee9c4d64b770781568b992b3428d020e3b5c13`.
+
+### apple-v0.3.3-rc.1 · Local testing / Pruebas locales
+
+**EN** — This candidate protects mixer settings during recovery and stops idle icon polling. The two-hour gameplay report applies to **0.3.2**. The RC still relies on The Vault’s English label and shared station slots. No new loader or 7.1 support is claimed. For a fresh test, copy the four files at the root of the RC ZIP into `VODKA/mods` with the game closed. When upgrading from 0.3.2, back up the folder, replace only `apple_radio.asi` and `AppleControls.exe` and keep your TOML, icon and `apple_controls.json`. Restore the backup to roll back.
+
+**ES** — Esta candidata protege los ajustes del mezclador durante la recuperación y detiene las consultas del icono en reposo. La partida de dos horas corresponde a **0.3.2**. La RC aún depende del nombre inglés de The Vault y comparte espacios con otras emisoras. No se ha confirmado compatibilidad adicional con loaders ni 7.1. Para una prueba limpia, copia los cuatro archivos de la raíz del ZIP de la RC en `VODKA/mods` con el juego cerrado. Si actualizas desde 0.3.2, respalda la carpeta, reemplaza solo `apple_radio.asi` y `AppleControls.exe` y conserva tu TOML, el icono y `apple_controls.json`. Para volver atrás, restaura el respaldo.
+
+[Validation / Validación](docs/RC.md) · [RC SHA-256](SHA256SUMS.txt)
 
 **Author / project owner:** [@Emerydomic](https://github.com/Emerydomic)  
 **Language / Idioma:** English and Español  
@@ -75,7 +83,7 @@ Edita `apple_radio.toml` con el juego cerrado. El modo predeterminado es `contin
 
 En las pruebas de Windows 10, Apple Music expuso metadatos y controles de sesión. La señal capturada se observó en `AMPLibraryAgent.exe` con una canción probada. La imagen en la rueda y el indicador pueden variar según VODKA, el modo de ventana, la escala de pantalla y los ajustes gráficos. No se certificó en otras versiones del juego o de VODKA. Haz una copia de seguridad antes de instalar.
 
-## Compatibility / Compatibilidad
+## v0.3.2 compatibility / Compatibilidad de v0.3.2
 
 | Component / Componente | Evidence / Evidencia |
 | --- | --- |

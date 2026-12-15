@@ -823,7 +823,10 @@ impl SpotifyVolume {
         }
         // no lock: an older guard is restoring right now; the file stays its job
         if let (Some(_), Ok(t)) = (&lock, std::fs::read_to_string(vol_file())) {
-            let (v, m, player) = parse_saved_with_player(&t);
+            let Some((v, m, player)) = parse_saved_with_player(&t) else {
+                log("inject: invalid volume record, leaving mixer unchanged");
+                return s;
+            };
             s.saved = Some((player, v, m));
             log(&format!("inject: {} volume was left lowered (crash?); putting back {v:.2}", player.display_name()));
             // take the file over: an older guard still waiting for the player then leaves it alone. Our guard first, so
@@ -1065,19 +1068,18 @@ fn saved_line_for(v: f32, muted: bool, player: crate::player::Player) -> String 
 fn saved_owner(t: &str) -> Option<u32> {
     t.split_whitespace().find_map(|x| x.strip_prefix("pid=")).and_then(|x| x.parse().ok())
 }
-fn parse_saved(t: &str) -> (f32, bool) {
+fn parse_saved(t: &str) -> Option<(f32, bool)> {
     let mut it = t.split_whitespace();
-    let v = it.next().and_then(|x| x.parse::<f32>().ok()).filter(|v| *v >= 0.0 && *v <= 1.0).unwrap_or(1.0);
-    (v, it.next() == Some("muted"))
+    let v = it.next().and_then(|x| x.parse::<f32>().ok()).filter(|v| (0.0..=1.0).contains(v))?;
+    Some((v, it.next() == Some("muted")))
 }
-fn parse_saved_with_player(t: &str) -> (f32, bool, crate::player::Player) {
-    let (v, muted) = parse_saved(t);
-    let player = t
-        .split_whitespace()
-        .find_map(|x| x.strip_prefix("player="))
-        .and_then(crate::player::Player::from_id)
-        .unwrap_or(crate::player::Player::Spotify);
-    (v, muted, player)
+fn parse_saved_with_player(t: &str) -> Option<(f32, bool, crate::player::Player)> {
+    let (v, muted) = parse_saved(t)?;
+    let player = match t.split_whitespace().find_map(|x| x.strip_prefix("player=")) {
+        Some(id) => crate::player::Player::from_id(id)?,
+        None => crate::player::Player::Spotify, // legacy files
+    };
+    Some((v, muted, player))
 }
 
 #[cfg(test)]
@@ -1148,32 +1150,42 @@ mod tests {
     }
 
     #[test]
-    fn saved_volume_legacy_and_muted() {
-        assert_eq!(parse_saved("0.42\r\n"), (0.42, false));
-        assert_eq!(parse_saved("0.00016"), (0.00016, false));
-        assert_eq!(parse_saved("0 muted"), (0.0, true));
-        assert_eq!(parse_saved("0.0001 muted"), (0.0001, true));
-        assert_eq!(parse_saved("0.42 muted"), (0.42, true));
-        for invalid in ["NaN", "inf", "-0.1", "1.1", ""] {
-            assert_eq!(parse_saved(invalid), (1.0, false));
+    fn recovery_never_raises_a_user_zero_or_accepts_invalid_volume() {
+        assert!(!super::should_restore_volume(0.0));
+        assert!(super::should_restore_volume(super::V_LOW));
+        assert!(!super::should_restore_volume(0.5));
+        for invalid in ["NaN", "inf", "-0.1", "1.1", "", "bad muted pid=1 player=apple_music", "0.5 player=unknown"] {
+            assert!(super::parse_saved_with_player(invalid).is_none());
         }
-        assert_eq!(parse_saved("0.42 pid=1234"), (0.42, false));
-        assert_eq!(parse_saved("0 muted pid=1234\r\n"), (0.0, true));
+    }
+
+    #[test]
+    fn saved_volume_legacy_and_muted() {
+        assert_eq!(parse_saved("0.42\r\n"), Some((0.42, false)));
+        assert_eq!(parse_saved("0.00016"), Some((0.00016, false)));
+        assert_eq!(parse_saved("0 muted"), Some((0.0, true)));
+        assert_eq!(parse_saved("0.0001 muted"), Some((0.0001, true)));
+        assert_eq!(parse_saved("0.42 muted"), Some((0.42, true)));
+        for invalid in ["NaN", "inf", "-0.1", "1.1", ""] {
+            assert_eq!(parse_saved(invalid), None);
+        }
+        assert_eq!(parse_saved("0.42 pid=1234"), Some((0.42, false)));
+        assert_eq!(parse_saved("0 muted pid=1234\r\n"), Some((0.0, true)));
         assert_eq!(saved_owner("0 muted pid=1234\r\n"), Some(1234));
         assert_eq!(saved_owner("0.42 pid=77"), Some(77));
         assert_eq!(saved_owner("0.42 muted"), None);
         assert_eq!(saved_owner("0.42 pid=x"), None);
         assert_eq!(
             super::parse_saved_with_player("0.75 muted pid=99 player=apple_music"),
-            (0.75, true, crate::player::Player::AppleMusic)
+            Some((0.75, true, crate::player::Player::AppleMusic))
         );
         assert_eq!(
             super::parse_saved_with_player("0.5 pid=99 player=spotify"),
-            (0.5, false, crate::player::Player::Spotify)
+            Some((0.5, false, crate::player::Player::Spotify))
         );
         assert_eq!(
             super::parse_saved_with_player("0.42 pid=99"),
-            (0.42, false, crate::player::Player::Spotify)
+            Some((0.42, false, crate::player::Player::Spotify))
         );
     }
 
@@ -1266,6 +1278,9 @@ mod tests {
     }
 }
 
+// A zero or another mixer setting belongs to the user, even below our attenuation level.
+fn should_restore_volume(cur: f32) -> bool { lowered(cur) }
+
 /// Put Spotify's sessions back: volume `v` on those still at our low level, and the mute it had. False if a call
 /// failed (then the caller keeps the volume file and tries again).
 unsafe fn put_back(sess: &[ISimpleAudioVolume], v: f32, muted: bool) -> bool {
@@ -1273,7 +1288,7 @@ unsafe fn put_back(sess: &[ISimpleAudioVolume], v: f32, muted: bool) -> bool {
     for s in sess {
         if muted && s.SetMute(true, std::ptr::null()).is_err() { ok = false; continue; }
         match s.GetMasterVolume() {
-            Ok(cur) => { if cur <= V_LOW * 1.5 && s.SetMasterVolume(v, std::ptr::null()).is_err() { ok = false; } }
+            Ok(cur) => { if should_restore_volume(cur) && s.SetMasterVolume(v, std::ptr::null()).is_err() { ok = false; } }
             Err(_) => { ok = false; }
         }
     }
@@ -1343,8 +1358,7 @@ pub unsafe extern "system" fn vi_guard(_hwnd: usize, _hinst: usize, cmd: *const 
                     log(&format!("guard: game {pid} exited; the volume file belongs to another game now"));
                     true
                 }
-                Ok(t) => {
-                    let (v, muted, player) = parse_saved_with_player(&t);
+                Ok(t) => if let Some((v, muted, player)) = parse_saved_with_player(&t) {
                     let vols: Vec<ISimpleAudioVolume> = player_sessions(player).into_iter().map(|s| s.volume).collect();
                     let ok = !vols.is_empty() && put_back(&vols, v, muted);
                     if ok {
@@ -1352,6 +1366,9 @@ pub unsafe extern "system" fn vi_guard(_hwnd: usize, _hinst: usize, cmd: *const 
                         log(&format!("guard: game {pid} exited with {} lowered; volume back to {v:.2} ({} sessions)", player.display_name(), vols.len()));
                     }
                     ok
+                } else {
+                    log("guard: invalid volume record, leaving mixer unchanged");
+                    true
                 }
             }
         };
