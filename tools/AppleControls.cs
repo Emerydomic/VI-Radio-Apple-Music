@@ -33,7 +33,8 @@ class PanelRadio:Form {
  Color pink=Color.FromArgb(223,39,82);
  Label info,percent;
  TrackBar volume;
- int initialVolume;
+ bool saving;
+ readonly System.Windows.Forms.Timer saveTimeout=new System.Windows.Forms.Timer{Interval=5000};
  System.IO.MemoryMappedFiles.MemoryMappedViewAccessor channel;
  bool loadingVolume;
  int[] original;
@@ -78,11 +79,12 @@ class PanelRadio:Form {
   if(code==27||code==data[0]){Dismiss();return true;}
   return base.ProcessCmdKey(ref msg,kd);
  }
- void Dismiss(byte result=255){
+ void Dismiss(){
+  if(saving)return;
   capture=-1;
   if(pid==0){Close();return;}
   Hide();
-  if(channel!=null)channel.Write(0,result<=200?256+(int)result:512);
+  if(channel!=null)channel.Write(0,512);
  }
  void SaveData(){
   try{
@@ -92,8 +94,14 @@ class PanelRadio:Form {
     File.WriteAllText(tmp,"["+string.Join(",",data)+"]");
     if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
    }
-   Dismiss(pid!=0 && volume.Value!=initialVolume ? (byte)volume.Value : (byte)255);
-  }catch(Exception ex){info.Text=ex.Message;}
+   if(pid==0||channel==null){Dismiss();return;}
+   int requested=volume.Value;
+   info.Text="Guardando volumen al "+requested+" %…";
+   saving=true;
+   Enabled=false;
+   saveTimeout.Start();
+   channel.Write(0,256+requested);
+  }catch(Exception ex){saveTimeout.Stop();saving=false;Enabled=true;info.Text=ex.Message;}
  }
  void UpdateBadge(){
   IntPtr w=GetForegroundWindow();int id;GetWindowThreadProcessId(w,out id);
@@ -146,17 +154,27 @@ class PanelRadio:Form {
   FormClosing+=(s,e)=>{if(pid!=0&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Dismiss();}};
   if(pid==0)return;
   var timer=new System.Windows.Forms.Timer{Interval=50};timer.Tick+=(s,e)=>UpdateBadge();
-  Application.ThreadExit+=(s,e)=>timer.Dispose();
+  saveTimeout.Tick+=(s,e)=>{
+   saveTimeout.Stop();saving=false;Enabled=true;
+   info.Text="Sin confirmación del juego. Reintenta o cancela.";
+  };
+  Application.ThreadExit+=(s,e)=>{timer.Dispose();saveTimeout.Dispose();};
   var handle=Handle;
   new Thread(()=>{string line;while((line=Console.ReadLine())!=null){string a=line;BeginInvoke((Action)(()=>{
     if(a.StartsWith("menu ")){
      int level;
      if(!int.TryParse(a.Substring(5),out level)||level<0||level>200)level=100;
      loadingVolume=true;
-     initialVolume=volume.Value=level;
+     volume.Value=level;
      loadingVolume=false;
      percent.Text=level+" %";
      LoadData();info.Text=channel==null?"Volumen no disponible. Revisa la instalación.":"Volumen en vivo. Guardar confirma y Cancelar revierte.";badge.Hide();Show();Activate();
+    }
+    else if(a=="saved"||a=="save_error"){
+     if(!saving)return;
+     saveTimeout.Stop();saving=false;Enabled=true;
+     if(a=="saved"){capture=-1;Hide();}
+     else info.Text="No se pudo guardar apple_radio.toml. Reintenta.";
     }
     else {wheel=a=="show";timer.Enabled=wheel;UpdateBadge();}
    }));}BeginInvoke((Action)(()=>Application.ExitThread()));}){IsBackground=true}.Start();

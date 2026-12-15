@@ -1,5 +1,10 @@
 # Changelog / Historial de cambios
 
+## apple-v0.3.3-rc.4 — 2026-12-15
+
+- **EN** — Startup now reads the same Apple audio settings that F5 and controller actions save. The panel sends the displayed level on each save and waits for readback. A failed write or missing confirmation leaves the panel open with a message.
+- **ES** — El arranque ahora lee los mismos ajustes de audio de Apple que guardan F5 y el mando. El panel envía el nivel mostrado al guardar y espera la verificación del archivo. Si falla la escritura o falta la confirmación, el panel sigue abierto con un aviso.
+
 ## apple-v0.3.3-rc.3 — 2026-12-15
 
 - **EN** — F5 uses a shared volume value for live preview, save and cancel. Closing without saving discards the preview. The station gain and limiter are unchanged. Install both compiled files together.

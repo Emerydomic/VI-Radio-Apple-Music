@@ -683,9 +683,8 @@ pub unsafe fn install(image: usize, clone: usize) -> Result<(), String> {
         log(&format!("inject: clone asset effect {:#x} -> none", rd(asset + AS_EFFECT)));
         core::ptr::write_unaligned((asset + AS_EFFECT) as *mut u32, 0xffff_ffff);
     }
-    // Initialize car-audio DSP from vi_radio.toml [audio] BEFORE installing the vtable hook (zero audio-thread locks).
-    let toml = std::fs::read_to_string(crate::our_dir().join("vi_radio.toml")).unwrap_or_default();
-    let audio_cfg = crate::dsp::AudioConfig::parse(&toml);
+    // Initialize car-audio DSP from apple_radio.toml [audio] BEFORE installing the vtable hook (zero audio-thread locks).
+    let audio_cfg = crate::link::load_station_audio(&crate::our_dir()).unwrap_or_default();
     STATION_VOL.store(audio_cfg.station_volume.to_bits(), Ordering::SeqCst);
     STATION_VOL_CUR.store(audio_cfg.station_volume.to_bits(), Ordering::SeqCst);
     (*MIXER.0.get()).dsp = crate::dsp::CarDsp::from_config(audio_cfg, SR);
@@ -1202,6 +1201,7 @@ mod tests {
 
     #[test]
     fn soft_fade_on_prime_and_underrun() {
+        let _guard = crate::pad::VOLUME_TEST.lock().unwrap();
         use super::*;
         unsafe {
             FEED.store(true, Ordering::SeqCst);
@@ -1252,6 +1252,50 @@ mod tests {
             assert_eq!(ub[FADE_LEN], 0.0);
             FEED.store(false, Ordering::SeqCst);
         }
+    }
+
+    #[test]
+    fn f5_save_reaches_audio_blocks_and_survives_restart() {
+        use super::*;
+        let _guard = crate::pad::VOLUME_TEST.lock().unwrap();
+        let dir = std::env::temp_dir().join(format!("apple-volume-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("apple_radio.toml");
+        std::fs::write(&path, "continuous_radio = true\n[audio]\nstation_volume = 2.0\n").unwrap();
+        let original = station_volume();
+        unsafe {
+            FEED.store(true, Ordering::SeqCst);
+            COMP.store(1f32.to_bits(), Ordering::SeqCst);
+            HOLD_UNTIL.store(0, Ordering::SeqCst);
+            GAIN.store(1f32.to_bits(), Ordering::SeqCst);
+            NORM_DB.store(0, Ordering::SeqCst);
+            W.store(0, Ordering::SeqCst);
+            R.store(0, Ordering::SeqCst);
+            PRIMED.store(false, Ordering::SeqCst);
+            let cfg = crate::link::load_station_audio(&dir).unwrap();
+            set_station_volume(cfg.station_volume);
+            (*MIXER.0.get()).dsp = crate::dsp::CarDsp::from_config(cfg, SR);
+            (*MIXER.0.get()).was_ok = false;
+            for _ in 0..20 { push(Some(&[0.1; 1024]), 512, 100.0, false); }
+            let mut block = [0.0; FRAMES * 3];
+            for pct in [200u32, 0, 50, 100] {
+                crate::pad::panel_event(256 + pct);
+                let level = crate::pad::take_panel_volume().unwrap();
+                assert!(crate::link::apply_station_volume(&dir, level));
+                preview_volume(None);
+                assert_eq!(crate::link::load_station_audio(&dir).unwrap().station_volume, level);
+                for _ in 0..5 { build(&mut block); }
+                let peak = block.iter().fold(0.0f32, |p, x| p.max(x.abs()));
+                if pct == 0 { assert_eq!(peak, 0.0); }
+                else { assert!(peak > 0.09 * level && peak < 0.18 * level, "peak={peak} at {pct}%"); }
+            }
+            FEED.store(false, Ordering::SeqCst);
+            set_station_volume(original);
+            STATION_VOL_CUR.store(original.to_bits(), Ordering::Relaxed);
+        }
+        assert!(std::fs::read_to_string(&path).unwrap().contains("continuous_radio = true"));
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 
     #[test]

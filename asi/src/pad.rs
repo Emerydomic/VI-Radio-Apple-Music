@@ -401,6 +401,10 @@ fn badge_ready(start: &mut Option<Instant>, held: bool, paused: bool, now: Insta
 // Only the link thread writes the audio settings.
 const UNCHANGED: u8 = 255;
 static PANEL_VOLUME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(UNCHANGED);
+static SAVE_RESULT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub fn confirm_panel_volume(saved: bool) {
+    SAVE_RESULT.store(if saved { 1 } else { 2 }, Ordering::Release);
+}
 pub fn take_panel_volume() -> Option<f32> {
     let pct = PANEL_VOLUME.swap(UNCHANGED, Ordering::Relaxed);
     (pct <= 200).then_some(pct as f32 / 100.0)
@@ -438,15 +442,16 @@ impl Drop for PanelChannel {
     }
 }
 
-fn panel_event(code: u32) -> bool {
+#[cfg(test)]
+pub(crate) static VOLUME_TEST: Mutex<()> = Mutex::new(());
+
+pub(crate) fn panel_event(code: u32) -> bool {
     match code {
         1..=201 => crate::inject::preview_volume(Some((code - 1) as u8)),
         256..=456 => {
             let pct = (code - 256) as u8;
-            crate::inject::set_station_volume(pct as f32 / 100.0);
-            crate::inject::preview_volume(None);
+            crate::inject::preview_volume(Some(pct));
             PANEL_VOLUME.store(pct, Ordering::Relaxed);
-            return true;
         }
         512 => {
             crate::inject::preview_volume(None);
@@ -511,7 +516,13 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
         let down=key_down(menu);
         if panel_open {
             if let Some(ch) = &channel {
-                if panel_event(ch.take()) {
+                let reply = SAVE_RESULT.swap(0, Ordering::Acquire);
+                if reply != 0 {
+                    if let Some(pipe) = helper.as_mut().and_then(|c| c.stdin.as_mut()) {
+                        let _ = writeln!(pipe, "{}", if reply == 1 { "saved" } else { "save_error" });
+                    }
+                    panel_open = reply != 1;
+                } else if panel_event(ch.take()) {
                     panel_open = false;
                 } else if helper.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(Some(_)))) {
                     panel_event(512);
@@ -527,6 +538,7 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
             if down && front && !menu_down && !panel_open {
                 let pct = (crate::inject::station_volume() * 100.0).round() as u8;
                 panel_open = writeln!(pipe,"menu {pct}").is_ok() && channel.is_some();
+                if panel_open { log(&format!("controls: F5 opened at {pct}%")); }
             }
             if icon!=last_icon {let _=writeln!(pipe,"{}",if icon {"show"} else {"hide"});}
         }
@@ -613,6 +625,7 @@ mod tests {
 
     #[test]
     fn panel_volume_is_bounded_and_consumed_once() {
+        let _guard = VOLUME_TEST.lock().unwrap();
         let original = crate::inject::station_volume();
         for pct in [0, 35, 100, 200, 201, 255] {
             let saved = crate::inject::station_volume();
@@ -622,9 +635,10 @@ mod tests {
             assert_eq!(crate::inject::effective_volume(), 2.0);
             assert!(panel_event(512));
             assert_eq!(crate::inject::effective_volume(), saved);
-            assert_eq!(panel_event(256 + pct as u32), pct <= 200);
+            assert!(!panel_event(256 + pct as u32));
             assert_eq!(take_panel_volume(), (pct <= 200).then_some(pct as f32 / 100.0));
             assert_eq!(take_panel_volume(), None);
+            crate::inject::preview_volume(None);
         }
         crate::inject::set_station_volume(original);
     }

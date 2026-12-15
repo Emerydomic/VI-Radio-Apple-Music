@@ -1,3 +1,9 @@
+# apple-v0.3.3-rc.4 · 2026-12-15
+
+**EN** — RC3 logged a 200% panel save when the controller had already set 200%. Its audio initialization read vi_radio.toml instead of apple_radio.toml. This explains the startup mismatch. The original in-game save issue was not reproduced locally. Windows tests passed 97 cases with 11 ignored. The new test feeds synthetic stereo to the mixer and checks levels at 200%, 0%, 50% and 100% after saving and reading back the configuration. A separate panel harness exercised both buttons with a simulated game acknowledgement. In-game confirmation is pending.
+
+**ES** — La RC3 registró un guardado del panel al 200 % cuando el mando ya había seleccionado 200 %. Al iniciar, el audio leía vi_radio.toml en lugar de apple_radio.toml. Esto explica la discrepancia al arrancar. No se reprodujo localmente el fallo original al guardar en partida. Pasaron 97 pruebas en Windows y se omitieron 11. La prueba nueva usa audio estéreo sintético y verifica los niveles al 200 %, 0 %, 50 % y 100 % tras guardar y releer la configuración. Otra prueba ejercitó ambos botones del panel simulando la respuesta del juego. Falta confirmar el comportamiento en partida.
+
 # apple-v0.3.3-rc.3 · 2026-12-15
 
 **EN** — In the RC2 recording, saving 0% around 00:19 and reopening F5 showed 200%. The log only recorded controller changes. The old pipe worked in isolation, so the original cause remains uncertain. RC3 changes the volume channel. A Windows harness using the compiled panel and Rust channel checked previews and saves at 0%, 53% and 200%, then cancellation at 100%. Separate Rust tests cover restoring the previous level. Verify playback, saving across game restarts and comparison with other stations in game. The recording did not establish a relative loudness deficit.

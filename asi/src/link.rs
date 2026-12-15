@@ -266,18 +266,38 @@ pub fn upsert_toml_audio_key(toml: &str, key: &str, value: &str) -> String {
     out
 }
 
-fn save_station_volume(vol: f32) {
-    let dir = crate::our_dir();
+pub(crate) fn load_station_audio(dir: &std::path::Path) -> std::io::Result<crate::dsp::AudioConfig> {
+    Ok(crate::dsp::AudioConfig::parse(&std::fs::read_to_string(dir.join("apple_radio.toml"))?))
+}
+
+// Controller and panel share one writer. Never replace unreadable user settings with defaults.
+fn save_station_volume(dir: &std::path::Path, vol: f32) -> std::io::Result<()> {
     let path = dir.join("apple_radio.toml");
     let tmp = dir.join("apple_radio.toml.tmp");
-    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
     let updated = upsert_toml_audio_key(&existing, "station_volume", &format!("{vol:.2}"));
-    if std::fs::write(&tmp, updated.as_bytes()).is_ok() {
-        if std::fs::rename(&tmp, &path).is_err() {
-            let _ = std::fs::write(&path, updated.as_bytes());
-            let _ = std::fs::remove_file(&tmp);
-        }
+    std::fs::write(&tmp, updated)?;
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
     }
+    if (load_station_audio(dir)?.station_volume - vol).abs() > 0.0001 {
+        return Err(std::io::Error::other("volume readback mismatch"));
+    }
+    Ok(())
+}
+
+pub(crate) fn apply_station_volume(dir: &std::path::Path, level: f32) -> bool {
+    crate::inject::set_station_volume(level);
+    if let Err(e) = save_station_volume(dir, level) {
+        log(&format!("link: failed to save station volume: {e}"));
+        return false;
+    }
+    true
 }
 
 struct Link {
@@ -746,8 +766,7 @@ impl Link {
                     let cur = crate::inject::station_volume();
                     let next = ((cur + delta) * 10.0).round() / 10.0;
                     let clamped = next.clamp(crate::dsp::MIN_STATION_VOLUME, crate::dsp::MAX_STATION_VOLUME);
-                    crate::inject::set_station_volume(clamped);
-                    save_station_volume(clamped);
+                    apply_station_volume(&crate::our_dir(), clamped);
                     self.vol_overlay_until = Some(Instant::now() + VOL_OVERLAY_DURATION);
                     log(&format!("link: station volume -> {:.0}% ({src})", clamped * 100.0));
                 }
@@ -756,10 +775,11 @@ impl Link {
             _ => true,
         });
         if let Some(level) = crate::pad::take_panel_volume() {
-            crate::inject::set_station_volume(level);
-            save_station_volume(level);
+            let saved = apply_station_volume(&crate::our_dir(), level);
+            crate::inject::preview_volume(None);
+            crate::pad::confirm_panel_volume(saved);
             self.vol_overlay_until = Some(Instant::now() + VOL_OVERLAY_DURATION);
-            log(&format!("link: station volume -> {:.0}% (panel)", level * 100.0));
+            log(&format!("link: station volume -> {:.0}% (panel, saved={saved})", level * 100.0));
         }
         self.sync_volume_display(r);
         // Resolve the target player (in `auto`, prefers AppleMusic.exe whenever it is running, else Spotify.exe).
