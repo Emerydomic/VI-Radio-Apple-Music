@@ -1,5 +1,10 @@
 # Changelog / Historial de cambios
 
+## apple-v0.3.3-rc.2 — 2026-12-15
+
+- **EN** — The in-game F5 panel can save station volume from 0 to 200% without changing key bindings. The icon now waits for a 300 ms hold and resets when the game reports a pause, the input is released or the game loses focus.
+- **ES** — El panel F5 en partida permite guardar el volumen de la emisora del 0 al 200 % sin cambiar los atajos. El icono espera una pulsación de 300 ms y reinicia la espera al detectar pausa, soltar el botón o perder el foco.
+
 ## apple-v0.3.3-rc.1 — 2026-12-15
 
 ### English

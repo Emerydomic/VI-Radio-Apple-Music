@@ -31,7 +31,11 @@ class PanelRadio:Form {
  Button[] keys=new Button[7];
  ComboBox[] pads=new ComboBox[6];
  Color pink=Color.FromArgb(223,39,82);
- Label info;
+ Label info,percent;
+ TrackBar volume;
+ int initialVolume;
+ Stream reply;
+ int[] original;
  int capture=-1,pid;
  bool wheel;
  Badge badge=new Badge();
@@ -49,6 +53,7 @@ class PanelRadio:Form {
   }catch(IOException){}
   catch(FormatException){}
   catch(OverflowException){}
+  original=(int[])data.Clone();
   RefreshKeys();
  }
  void RefreshKeys(){
@@ -72,13 +77,21 @@ class PanelRadio:Form {
   if(code==27||code==data[0]){Dismiss();return true;}
   return base.ProcessCmdKey(ref msg,kd);
  }
- void Dismiss(){capture=-1;if(pid==0)Close();else Hide();}
+ void Dismiss(byte result=255){
+  capture=-1;
+  if(pid==0){Close();return;}
+  Hide();
+  try{reply.WriteByte(result);reply.Flush();}catch(IOException){}
+ }
  void SaveData(){
   try{
-   string tmp=file+".tmp";
-   File.WriteAllText(tmp,"["+string.Join(",",data)+"]");
-   if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
-   Dismiss();
+   // A volume-only save must not enable keyboard shortcuts.
+   if(pid==0||!data.SequenceEqual(original)){
+    string tmp=file+".tmp";
+    File.WriteAllText(tmp,"["+string.Join(",",data)+"]");
+    if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
+   }
+   Dismiss(pid!=0 && volume.Value!=initialVolume ? (byte)volume.Value : (byte)255);
   }catch(Exception ex){info.Text=ex.Message;}
  }
  void UpdateBadge(){
@@ -92,7 +105,7 @@ class PanelRadio:Form {
  }
  public PanelRadio(int owner){
   pid=owner;Text="VI Radio  ·  Apple Music";TopMost=true;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=false;
-  StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(25,25,33);ForeColor=Color.White;ClientSize=new Size(460,464);
+  StartPosition=FormStartPosition.CenterScreen;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(25,25,33);ForeColor=Color.White;ClientSize=new Size(460,pid==0?464:520);
   TextAt("Apple Music    /    Controles",20,14,420).Font=new Font("Segoe UI",15,FontStyle.Bold);
   TextAt("Acción",20,55,130);TextAt("Tecla o ratón",165,55,125);TextAt("←  +  mando",301,55,145);
   for(int i=0;i<7;i++){
@@ -104,18 +117,36 @@ class PanelRadio:Form {
    cb.Items.AddRange(buttons);Controls.Add(cb);pads[i-1]=cb;
    cb.SelectionChangeCommitted+=(s,e)=>{int k=Array.IndexOf(data,cb.SelectedIndex,7);data[k]=data[j+6];data[j+6]=cb.SelectedIndex;RefreshKeys();};
   }
-  info=TextAt("F5 también activa el modo a pie de VODKA.",20,363,425);info.ForeColor=Color.LightPink;
-  Btn("Restablecer",20,411,125).Click+=(s,e)=>{data=(int[])defaults.Clone();capture=-1;RefreshKeys();};
-  Btn("Cancelar",198,411,110).Click+=(s,e)=>Dismiss();
-  var save=Btn("Guardar",317,411,122);save.BackColor=pink;save.Click+=(s,e)=>SaveData();
+  int offset=pid==0?0:56;
+  if(pid!=0){
+   reply=Console.OpenStandardOutput();
+   TextAt("Volumen",20,364,87);
+   percent=TextAt("",374,364,70);
+   percent.TextAlign=ContentAlignment.MiddleRight;
+   percent.ForeColor=Color.LightPink;
+   volume=new TrackBar{Minimum=0,Maximum=200,TickFrequency=20,LargeChange=10,
+    Location=new Point(107,362),Width=270,AccessibleName="Volumen de la emisora"};
+   volume.ValueChanged+=(s,e)=>percent.Text=volume.Value+" %";
+   Controls.Add(volume);
+  }
+  info=TextAt("F5 también activa el modo a pie de VODKA.",20,363+offset,425);info.ForeColor=Color.LightPink;
+  Btn("Restablecer",20,411+offset,125).Click+=(s,e)=>{data=(int[])defaults.Clone();if(volume!=null)volume.Value=100;capture=-1;RefreshKeys();};
+  Btn("Cancelar",198,411+offset,110).Click+=(s,e)=>Dismiss();
+  var save=Btn("Guardar",317,411+offset,122);save.BackColor=pink;save.Click+=(s,e)=>SaveData();
   LoadData();
-  FormClosing+=(s,e)=>{if(pid!=0&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();capture=-1;}};
+  FormClosing+=(s,e)=>{if(pid!=0&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Dismiss();}};
   if(pid==0)return;
   var timer=new System.Windows.Forms.Timer{Interval=50};timer.Tick+=(s,e)=>UpdateBadge();
   Application.ThreadExit+=(s,e)=>timer.Dispose();
   var handle=Handle;
   new Thread(()=>{string line;while((line=Console.ReadLine())!=null){string a=line;BeginInvoke((Action)(()=>{
-    if(a=="menu"){LoadData();Show();Activate();}
+    if(a.StartsWith("menu ")){
+     int level;
+     if(!int.TryParse(a.Substring(5),out level)||level<0||level>200)level=100;
+     initialVolume=volume.Value=level;
+     percent.Text=level+" %";
+     LoadData();info.Text="Pulsa Guardar para aplicar los cambios.";badge.Hide();Show();Activate();
+    }
     else {wheel=a=="show";timer.Enabled=wheel;UpdateBadge();}
    }));}BeginInvoke((Action)(()=>Application.ExitThread()));}){IsBackground=true}.Start();
  }

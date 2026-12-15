@@ -1,3 +1,9 @@
+# apple-v0.3.3-rc.2 · 2026-12-15
+
+**EN** — Emerydomic reported successful RC1 gameplay with VODKA and LARP City, except for an early badge that also appeared in the pause menu. RC2 checks the existing pause flags and uses a 300 ms hold as an approximation of wheel opening. Verify timing in game with Q and the D-pad. The Windows suite passed 96 tests with 11 ignored. An isolated panel check covered 0%, 53%, unchanged, 200% and cancel without creating a keyboard configuration. Confirm F5 save, cancel and persistence in game. RC2 gameplay, VISE, 7.1 and unlocked station combinations remain unverified.
+
+**ES** — Emerydomic probó la RC1 con VODKA y LARP City y reportó que el icono se adelantaba y aparecía en pausa. La RC2 consulta los indicadores de pausa existentes y estima la apertura de la rueda con una pulsación de 300 ms. Falta confirmar el tiempo con Q y la cruceta. En Windows pasaron 96 pruebas y se omitieron 11. La prueba aislada del panel cubrió 0 %, 53 %, valor sin cambios, 200 % y cancelar sin crear una configuración de teclado. Falta verificar en partida el guardado, la cancelación y la persistencia desde F5. Siguen pendientes la partida con RC2, VISE, 7.1 y las combinaciones de emisoras desbloqueadas.
+
 # apple-v0.3.3-rc.1 · 2026-12-15
 
 [Apple v0.3.2](https://github.com/Emerydomic/VI-Radio-Apple-Music/releases/tag/apple-v0.3.2) · [c4k3ss v0.3.2](https://github.com/c4k3ss/GTA-VI-Spotify-Radio/releases/tag/v0.3.2) · [c4k3ss v0.3.3-rc.1](https://github.com/c4k3ss/GTA-VI-Spotify-Radio/releases/tag/v0.3.3-rc.1) · [Actions](https://github.com/Emerydomic/VI-Radio-Apple-Music/actions/runs/49313026186)

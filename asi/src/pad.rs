@@ -243,7 +243,7 @@ pub fn take() -> Vec<Event> {
 pub fn fresh(t: Instant) -> bool { t.elapsed() < FRESH }
 
 /// An event is waiting (link.rs then ticks at once).
-pub fn pending() -> bool { presses().iter().any(|e| fresh(e.at)) }
+pub fn pending() -> bool { PANEL_VOLUME.load(Ordering::Relaxed) <= 200 || presses().iter().any(|e| fresh(e.at)) }
 
 pub fn start(controller_on: bool, keyboard_on: bool, keys: KeyConfig) {
 
@@ -388,6 +388,44 @@ fn menu_mapping() {
     assert!(controls("[116,221,219,220,118,33,34,1,1,2,3,4,5]").is_none());
 }
 
+// The wheel has an opening animation. A tap is not a request to display the badge.
+const BADGE_DELAY: Duration = Duration::from_millis(300);
+fn badge_ready(start: &mut Option<Instant>, held: bool, paused: bool, now: Instant) -> bool {
+    if !held || paused {
+        *start = None;
+        return false;
+    }
+    now.duration_since(*start.get_or_insert(now)) >= BADGE_DELAY
+}
+
+// F5 returns one byte on dismissal. Only the link thread writes the audio settings.
+const UNCHANGED: u8 = 255;
+static PANEL_VOLUME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(UNCHANGED);
+pub fn take_panel_volume() -> Option<f32> {
+    let pct = PANEL_VOLUME.swap(UNCHANGED, Ordering::Relaxed);
+    (pct <= 200).then_some(pct as f32 / 100.0)
+}
+
+fn panel_reply(pipe: &mut std::process::ChildStdout) -> std::io::Result<Option<u8>> {
+    use std::io::Read;
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn PeekNamedPipe(pipe: *mut std::ffi::c_void, buf: *mut u8, size: u32,
+                         read: *mut u32, available: *mut u32, left: *mut u32) -> i32;
+    }
+    // This thread is the only reader. Never block controller polling on the UI.
+    let mut available = 0;
+    if unsafe { PeekNamedPipe(pipe.as_raw_handle(), null_mut(), 0, null_mut(), &mut available, null_mut()) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    if available == 0 { return Ok(None); }
+    let mut reply = [0];
+    pipe.read_exact(&mut reply)?;
+    Ok(Some(reply[0]))
+}
+
 fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -396,8 +434,10 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
     let mut mapping=[0,1,2,3,4,5];
     let mut menu=116;
     let mut helper=Command::new(dir.join("AppleControls.exe")).arg(std::process::id().to_string())
-        .stdin(Stdio::piped()).spawn().map_err(|e|log(&format!("controls: {e}"))).ok();
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|e|log(&format!("controls: {e}"))).ok();
     let mut last_icon=false;
+    let mut held_since = None;
+    let mut panel_open = false;
     let mut menu_down=false;
     let mut reload=Instant::now();
     let mut stamp=None;
@@ -436,9 +476,27 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
             }
         }
         let down=key_down(menu);
-        let icon=front && SELECTED.load(Ordering::Relaxed) && (wheel_held() || key_down(0x51));
+        if panel_open {
+            if let Some(out) = helper.as_mut().and_then(|c| c.stdout.as_mut()) {
+                match panel_reply(out) {
+                    Ok(None) => {}
+                    Ok(Some(pct)) => {
+                        if pct <= 200 { PANEL_VOLUME.store(pct, Ordering::Relaxed); }
+                        panel_open = false;
+                    }
+                    Err(_) => panel_open = false,
+                }
+            }
+        }
+        let held = front && !panel_open && (wheel_held() || key_down(0x51));
+        let paused = held && crate::game::is_game_paused(crate::image_base());
+        let icon = badge_ready(&mut held_since, held, paused, Instant::now())
+            && SELECTED.load(Ordering::Relaxed);
         if let Some(pipe)=helper.as_mut().and_then(|c|c.stdin.as_mut()) {
-            if down && front && !menu_down {let _=writeln!(pipe,"menu");}
+            if down && front && !menu_down && !panel_open {
+                let pct = (crate::inject::station_volume() * 100.0).round() as u8;
+                panel_open = writeln!(pipe,"menu {pct}").is_ok();
+            }
             if icon!=last_icon {let _=writeln!(pipe,"{}",if icon {"show"} else {"hide"});}
         }
         last_icon=icon; menu_down=down;
@@ -506,6 +564,29 @@ fn run(controller_on: bool, mut keyboard_on: bool, mut keys: KeyConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn badge_waits_and_resets_on_pause_or_release() {
+        let mut start = None;
+        let t = Instant::now();
+        assert!(!badge_ready(&mut start, true, false, t));
+        assert!(!badge_ready(&mut start, true, false, t + BADGE_DELAY / 2));
+        assert!(badge_ready(&mut start, true, false, t + BADGE_DELAY));
+        assert!(!badge_ready(&mut start, true, true, t + BADGE_DELAY));
+        assert!(!badge_ready(&mut start, true, true, t + BADGE_DELAY * 3));
+        assert!(!badge_ready(&mut start, true, false, t + BADGE_DELAY * 4));
+        assert!(!badge_ready(&mut start, false, false, t + BADGE_DELAY * 5));
+        assert!(!badge_ready(&mut start, true, false, t + BADGE_DELAY * 6));
+    }
+
+    #[test]
+    fn panel_volume_is_bounded_and_consumed_once() {
+        for pct in [0, 35, 100, 200, 201, 255] {
+            PANEL_VOLUME.store(pct, Ordering::Relaxed);
+            assert_eq!(take_panel_volume(), (pct <= 200).then_some(pct as f32 / 100.0));
+            assert_eq!(take_panel_volume(), None);
+        }
+    }
 
     #[test]
     fn wheel_buttons_trigger_only_with_dpad_left_held() {

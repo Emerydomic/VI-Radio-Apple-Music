@@ -755,6 +755,12 @@ impl Link {
             }
             _ => true,
         });
+        if let Some(level) = crate::pad::take_panel_volume() {
+            crate::inject::set_station_volume(level);
+            save_station_volume(level);
+            self.vol_overlay_until = Some(Instant::now() + VOL_OVERLAY_DURATION);
+            log(&format!("link: station volume -> {:.0}% (panel)", level * 100.0));
+        }
         self.sync_volume_display(r);
         // Resolve the target player (in `auto`, prefers AppleMusic.exe whenever it is running, else Spotify.exe).
         let target_player = match self.mode {
