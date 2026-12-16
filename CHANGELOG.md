@@ -1,6 +1,25 @@
 # Changelog / Historial de cambios
 
-## apple-v0.3.3-rc.4 — 2026-12-15
+## v0.3.3 — 2026-12-16 · Stable
+
+### English
+- F5 controls now preview and save station volume from 0% to 200%, with save confirmation.
+- Audio startup reads the Apple Music settings from `apple_radio.toml`.
+- Invalid saved mixer values no longer default to full volume. A user-set zero volume is preserved.
+- The radio badge waits for the wheel and is suppressed in the pause menu.
+- The idle badge timer stops while the radio wheel is closed.
+- Validation: 97 automated tests passed, 11 hardware or live-session tests were skipped. Maintainer reports in-game checks on VODKA and LARP City. The release log confirms F5 save at 200% and audio initialization at 200%. No 7.1, VISE, unlocked-station, or comparative loudness claim is made.
+- Performance: no measured CPU or memory improvement is claimed. The idle timer does less work when the wheel is closed.
+
+### Español
+- Los controles F5 permiten escuchar la vista previa y guardar el volumen de la emisora del 0 % al 200 %, con confirmación del guardado.
+- El audio carga los ajustes de Apple Music desde `apple_radio.toml`.
+- Los valores inválidos del mezclador ya no se convierten en volumen máximo. Se conserva el volumen cero elegido por el usuario.
+- El icono espera a que se abra la rueda y se oculta en el menú de pausa.
+- El temporizador del icono se detiene mientras la rueda está cerrada.
+- Validación: pasaron 97 pruebas automatizadas y se omitieron 11 pruebas que requieren hardware o una sesión activa. El responsable reporta pruebas en partida con VODKA y LARP City. El registro de la versión confirma el guardado F5 al 200 % y la carga de audio al 200 %. No se afirma compatibilidad 7.1, VISE, emisoras desbloqueadas ni superioridad de volumen.
+- Rendimiento: no se afirma una mejora medida de CPU o memoria. El temporizador trabaja menos cuando la rueda está cerrada.
+ — 2026-12-15
 
 - **EN** — Startup now reads the same Apple audio settings that F5 and controller actions save. The panel sends the displayed level on each save and waits for readback. A failed write or missing confirmation leaves the panel open with a message.
 - **ES** — El arranque ahora lee los mismos ajustes de audio de Apple que guardan F5 y el mando. El panel envía el nivel mostrado al guardar y espera la verificación del archivo. Si falla la escritura o falta la confirmación, el panel sigue abierto con un aviso.
